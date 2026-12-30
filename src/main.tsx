@@ -1,0 +1,442 @@
+import { useEffect, useState, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowRight,
+  BrainCircuit,
+  History,
+  Moon,
+  Sun,
+  Shapes,
+  Binary,
+  Workflow,
+  Box,
+  Layers,
+  Zap,
+  Clock3,
+  Download,
+  ChevronRight,
+} from "lucide-react";
+import { motion, MotionConfig } from "motion/react";
+import { makeQuiz, names, score, type Report, type Question } from "./quiz";
+import { Cube } from "./cube";
+import { Button } from "./button";
+import "./style.css";
+const icons = [Shapes, Binary, Workflow, Box, Layers, Zap];
+const info = [
+  "观察图形变化，补全矩阵",
+  "从数列中推断下一个数字",
+  "根据已知条件推导结论",
+  "判断物体旋转后的方向",
+  "短暂记忆并辨认数字串",
+  "限时匹配相同的数字串",
+];
+const storage = "bb-v1";
+function read(k: string) {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function save(k: string, v: string) {
+  try {
+    localStorage.setItem(k, v);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function historyList(): Report[] {
+  try {
+    const data = JSON.parse(read(storage) || "[]");
+    return Array.isArray(data)
+      ? data.filter(
+          (r) =>
+            r?.correct?.length === 6 &&
+            Array.isArray(r.correct) &&
+            r.correct.every(
+              (n: number) => Number.isInteger(n) && n >= 0 && n <= 3,
+            ) &&
+            Number.isFinite(r.date) &&
+            Number.isFinite(r.seconds),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+function total(r: Report) {
+  return r.correct.reduce((a, b) => a + b, 0);
+}
+function card(r: Report, comment: string) {
+  const c = document.createElement("canvas");
+  c.width = 960;
+  c.height = 800;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#e0faf3";
+  ctx.fillRect(0, 0, 960, 800);
+  ctx.fillStyle = "#10303b";
+  ctx.font = "bold 34px sans-serif";
+  ctx.fillText("BrainBench    /    认知能力测试", 60, 84);
+  ctx.font = "bold 64px sans-serif";
+  ctx.fillText("答对 " + total(r) + " / 18 题", 60, 195);
+  ctx.font = "30px sans-serif";
+  names.forEach((s, i) =>
+    ctx.fillText(
+      s + "     " + r.correct[i] + " / 3",
+      60 + 430 * (i % 2),
+      305 + 90 * Math.floor(i / 2),
+    ),
+  );
+  ctx.fillText(comment, 60, 610, 830);
+  ctx.font = "24px sans-serif";
+  ctx.fillText("仅代表本次练习表现，不是标准 IQ 分数。", 60, 700);
+  ctx.fillText("brainbench.knowsky404.com", 60, 750);
+  const a = document.createElement("a");
+  a.href = c.toDataURL();
+  a.download = "BrainBench.png";
+  a.click();
+}
+function Results({ r }: { r: Report }) {
+  const [fun, setFun] = useState(false);
+  const points = (values: number[]) =>
+    values
+      .map((v, i) =>
+        [
+          130 + v * 32 * Math.sin((i * Math.PI) / 3),
+          130 - v * 32 * Math.cos((i * Math.PI) / 3),
+        ].join(","),
+      )
+      .join(" ");
+  const low = r.correct.indexOf(Math.min(...r.correct));
+  const comment = fun
+    ? total(r) === 18
+      ? "满分！下次技术评审，请给同事留点发言时间。"
+      : total(r) >= 12
+        ? "表现不错，先别急着把成绩写进周报。"
+        : "大脑可能还在冷启动，建议喝口水再跑一次。"
+    : total(r) === 18
+      ? "六组题目全部答对，试试隔几天再练一次。"
+      : "建议下次重点练习" + names[low] + "，" + info[low] + "。";
+  return (
+    <>
+      <h1>测试报告</h1>
+      <h2>
+        答对 {total(r)} / 18 题 · 用时 {r.seconds} 秒
+      </h2>
+      <div className="report">
+        <svg viewBox="0 0 260 260" aria-hidden>
+          {[1, 2, 3].map((v) => (
+            <polygon
+              key={v}
+              fill="none"
+              stroke="var(--line)"
+              points={points(names.map(() => v))}
+            />
+          ))}
+          <polygon
+            points={points(r.correct)}
+            fill="#0abfa840"
+            stroke="#08a594"
+            strokeWidth="3"
+          />
+          {names.map((_, i) => (
+            <text
+              key={i}
+              x={130 + 114 * Math.sin((i * Math.PI) / 3)}
+              y={135 - 114 * Math.cos((i * Math.PI) / 3)}
+              fill="currentColor"
+              textAnchor="middle"
+            >
+              {i + 1}
+            </text>
+          ))}
+        </svg>
+        <div>
+          {names.map((s, i) => (
+            <p key={s}>
+              {i + 1}　{s}　{r.correct[i]} / 3
+            </p>
+          ))}
+        </div>
+      </div>
+      <Button variant="outline" onClick={() => setFun(!fun)}>
+        {fun ? "损友模式 · 切回专业" : "专业模式 · 切换损友"}
+      </Button>
+      <p className="my-5">{comment}</p>
+      <Button onClick={() => card(r, comment)}>
+        <Download size={19} />
+        保存分享卡片
+      </Button>
+    </>
+  );
+}
+function Task({ q, answer }: { q: Question; answer: (s: string) => void }) {
+  const [phase, setPhase] = useState(q.memory || q.limit ? "ready" : "answer");
+  const [left, setLeft] = useState(q.limit || 4);
+  const done = useRef(false);
+  const end = useRef(0);
+  function submit(s: string) {
+    if (done.current) return;
+    done.current = true;
+    answer(q.limit && Date.now() >= end.current ? "" : s);
+  }
+  useEffect(() => {
+    if (phase === "ready" || (!q.limit && phase === "answer")) return;
+    end.current = Date.now() + (q.limit || 4) * 1000;
+    const t = setInterval(() => {
+      const n = Math.ceil((end.current - Date.now()) / 1000);
+      setLeft(Math.max(n, 0));
+      if (n <= 0) {
+        clearInterval(t);
+        if (q.memory) setPhase("answer");
+        else submit("");
+      }
+    }, 100);
+    return () => clearInterval(t);
+  }, [phase]);
+  if (phase === "ready")
+    return (
+      <>
+        <h2>{q.memory ? "记住即将出现的数字串" : "限时找到相同的数字串"}</h2>
+        <p className="my-6">
+          {q.memory
+            ? "数字将展示 4 秒，消失后请选择原来的顺序。"
+            : "每题有 10 秒作答时间，超时计为未答对。"}
+        </p>
+        <Button onClick={() => setPhase(q.memory ? "show" : "answer")}>
+          准备好了
+        </Button>
+      </>
+    );
+  if (phase === "show")
+    return (
+      <>
+        <h2>请记住 · {left} 秒</h2>
+        <div className="digits">{q.memory}</div>
+      </>
+    );
+  return (
+    <>
+      <h2>{q.title}</h2>
+      {q.limit && (
+        <>
+          <div className="digits">{q.key}</div>
+          <p>剩余 {left} 秒</p>
+        </>
+      )}
+      {q.grid && (
+        <div className="matrix">
+          {q.grid.map((s, i) => (
+            <span key={i}>{s}</span>
+          ))}
+        </div>
+      )}
+      <div className={"answers " + (q.grid || q.group === 3 ? "symbols" : "")}>
+        {q.options.map((s, i) => (
+          <Button key={s} variant="outline" onClick={() => submit(s)}>
+            <small>{"ABCD"[i]}</small>
+            {s}
+          </Button>
+        ))}
+      </div>
+    </>
+  );
+}
+function App() {
+  const [dark, theme] = useState(
+    (read("theme") ??
+      (matchMedia("(prefers-color-scheme:dark)").matches
+        ? "dark"
+        : "light")) === "dark",
+  );
+  const [page, go] = useState("home"),
+    [qs, setQs] = useState<Question[]>([]),
+    [answers, setAnswers] = useState<string[]>([]),
+    [records, setRecords] = useState(historyList),
+    [result, setResult] = useState<Report>(),
+    [error, setError] = useState(false);
+  const start = useRef(0),
+    idx = answers.length;
+  const running = page === "quiz";
+  function navigate(p: string) {
+    if (!running || confirm("退出会丢失本次进度，确认退出？")) go(p);
+  }
+  function begin() {
+    setAnswers([]);
+    setQs(makeQuiz());
+    start.current = Date.now();
+    go("quiz");
+  }
+  function answer(s: string) {
+    const next = [...answers, s];
+    if (next.length < qs.length) {
+      setAnswers(next);
+      return;
+    }
+    const r = {
+      date: Date.now(),
+      correct: score(qs, next),
+      seconds: Math.round((Date.now() - start.current) / 1000),
+    };
+    const list = [r, ...records].slice(0, 20);
+    setError(!save(storage, JSON.stringify(list)));
+    setRecords(list);
+    setResult(r);
+    go("report");
+  }
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.querySelector("main")?.focus();
+  }, [page, idx]);
+  return (
+    <div className={dark ? "dark app" : "app"}>
+      <header>
+        <nav>
+          <button className="logo" onClick={() => navigate("home")}>
+            <BrainCircuit />
+            BrainBench
+          </button>
+          <Button variant="ghost" onClick={() => navigate("history")}>
+            <History size={19} />
+            测试历史
+          </Button>
+          <i />
+          <Button
+            variant="ghost"
+            aria-label={dark ? "浅色模式" : "深色模式"}
+            onClick={() => {
+              theme(!dark);
+              save("theme", dark ? "light" : "dark");
+            }}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </Button>
+        </nav>
+      </header>
+      <motion.main
+        tabIndex={-1}
+        key={page}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+      >
+        {page === "home" ? (
+          <>
+            <section className="hero">
+              <div className="relative z-10">
+                <h1>认知能力测试</h1>
+                <p>用 18 道题，看看你在哪些思维任务中更得心应手。</p>
+                <div className="flex items-center gap-5">
+                  <Button onClick={begin}>
+                    开始测试 <ArrowRight size={22} />
+                  </Button>
+                  <span className="flex items-center gap-2 text-sm">
+                    <Clock3 size={16} />约 5 分钟
+                  </span>
+                </div>
+              </div>
+              <Cube />
+            </section>
+            <h2 className="divider">测试维度</h2>
+            <div className="tiles">
+              {names.map((name, i) => {
+                const Icon = icons[i];
+                return (
+                  <article key={name}>
+                    <div>
+                      <Icon />
+                    </div>
+                    <div>
+                      <h3>{name}</h3>
+                      <p>{info[i]}</p>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <section className="panel">
+            {running ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <strong>
+                    {names[qs[idx].group]}　{idx + 1} / 18
+                  </strong>
+                  <Button variant="ghost" onClick={() => navigate("home")}>
+                    退出测试
+                  </Button>
+                </div>
+                <progress value={idx + 1} max={18} />
+                <Task key={idx} q={qs[idx]} answer={answer} />
+              </>
+            ) : (
+              <>
+                {page === "report" && result ? (
+                  <Results r={result} />
+                ) : (
+                  <>
+                    <h1>测试历史</h1>
+                    <p className="my-6">
+                      {records.length
+                        ? "仅在此浏览器保留最近 20 次成绩。"
+                        : "暂无记录，完成测试后可在这里查看报告。"}
+                    </p>
+                    {records.map((r) => (
+                      <button
+                        className="row"
+                        key={r.date}
+                        onClick={() => {
+                          setResult(r);
+                          go("report");
+                        }}
+                      >
+                        {new Date(r.date).toLocaleString("zh-CN")}{" "}
+                        <b>{total(r)} / 18</b>
+                        <ChevronRight />
+                      </button>
+                    ))}
+                    {records.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          if (confirm("永久清空此浏览器的测试记录？")) {
+                            setError(!save(storage, "[]"));
+                            setRecords([]);
+                          }
+                        }}
+                      >
+                        清空记录
+                      </Button>
+                    )}
+                  </>
+                )}
+                {error && (
+                  <p role="alert">无法写入本地存储，变更仅在当前页面有效。</p>
+                )}
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <Button variant="ghost" onClick={() => go("home")}>
+                    返回首页
+                  </Button>
+                  <Button variant="outline" onClick={begin}>
+                    {page === "report" ? "再测一次" : "开始测试"}
+                  </Button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+      </motion.main>
+      <footer>
+        仅供认知练习，不代表标准 IQ 分数。成绩保存在本机。
+        <a href="https://github.com/KnowSky404/BrainBench">源代码</a>
+      </footer>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <MotionConfig reducedMotion="user">
+    <App />
+  </MotionConfig>,
+);

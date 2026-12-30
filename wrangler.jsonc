@@ -1,0 +1,8 @@
+{
+  "name": "brainbench",
+  "compatibility_date": "2026-06-01",
+  "main": "worker.ts",
+  "assets": { "directory": "./dist" },
+  "workers_dev": true,
+  "routes": [{ "pattern": "brainbench.knowsky404.com", "custom_domain": true }],
+}
