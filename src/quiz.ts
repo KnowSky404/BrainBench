@@ -45,38 +45,54 @@ const matrices = [
   ["012120201", "下一行把上一行最左的图形移到最右，其余左移。"],
   ["012201120", "每往下一行，上一行最右的图形移到最左。"],
   ["010121202", "每行左右对称，中间的图形在下一行移到两侧。"],
-  [
-    "011202312",
-    "前两行出现的三种图形依次是 0、1、2，第三行首格为 3。二进制 11 与 01 逐位比较，相同为 0，不同为 1，得到 10，即编号 2。",
-  ],
-  [
-    "011123231",
-    "把最先出现的四种图形依次记为 0、1、2、3。每行前两项相加后取除以 4 的余数，(2 + 3) ÷ 4 余 1。",
-  ],
-  ["000110233", "第三行两种新图形分别编号 2、3。2 − 3 = −1，加 4 得 3。"],
 ];
-// 先按形状的第一次出现确定编号，再执行指定的行运算。
+// Two example rows show which shape to keep. Vary its position in each pair.
+function pairMatrix(v: number, symbols: string[]): Item {
+  const [a, b, c, d] = symbols;
+  const pairs = [
+    [a + b, b + c],
+    [d + c, b + d],
+    [b + c, a + c],
+  ];
+  const rules = ["两格都有的", "只在左格出现的", "只在中格出现的"];
+  const grid: string[] = [];
+  for (const [left, middle] of pairs) {
+    const common = [...left].find((x) => middle.includes(x))!;
+    grid.push(
+      left,
+      middle,
+      [common, left.replace(common, ""), middle.replace(common, "")][v],
+    );
+  }
+  const key = grid.pop()!;
+  return {
+    title: "每行从左格和中格中选一个图形放进右格。观察前两行，第三行应选哪个？",
+    grid: [...grid, "?"],
+    key,
+    others: symbols.filter((x) => x !== key),
+    why:
+      "每行右格保留" +
+      rules[v] +
+      "图形。第三行左格是 " +
+      grid[6] +
+      "，中格是 " +
+      grid[7] +
+      "，应选 " +
+      key +
+      "。",
+  };
+}
 function matrix(n: number): Item {
   const symbols = shuffle(["●", "▲", "◆", "■"]);
+  if (n >= 6) return pairMatrix(n - 6, symbols);
   const [pattern, reason] = matrices[n];
   const key = symbols[+pattern[8]];
   const grid = [...pattern.slice(0, 8)].map((i) => symbols[+i]).concat("?");
-  const hint = [
-    "按规律补全右下角的图形",
-    "观察相邻两行的变化，补全右下角",
-    "按每行的运算补全右下角",
-  ][Math.floor(n / 3)];
-  const rule = [
-    "每行前两格的编号按位异或。",
-    "每行前两格编号相加后对 4 取余。",
-    "每行用第一个编号减第二个，再对 4 取非负余数。",
-  ][n - 6];
+  const hint = ["按规律补全右下角的图形", "观察相邻两行的变化，补全右下角"][
+    Math.floor(n / 3)
+  ];
   return {
-    title: rule
-      ? "从左到右逐行看，新图形依出现顺序编号 0、1、2、3。" +
-        rule +
-        "右下角是哪一个？"
-      : hint,
+    title: hint,
     grid,
     key,
     others: symbols.filter((s) => s !== key),
@@ -336,27 +352,4 @@ export function score(qs: Question[], answers: string[]) {
       0,
     ),
   );
-}
-export function roast(r: Report) {
-  const total = r.correct.reduce((a, b) => a + b, 0);
-  const late = r.review?.filter((q) => !q.pick).length || 0;
-  if (total === 18) return "全对。出题人已被踢出群聊，今晚由他写复盘。";
-  if (late >= 2)
-    return "超时 " + late + " 题。题目等到下班了，你的答案还在走审批。";
-  if (total === 17) return "差一题满分。就这一题，够你在工位上解释一下午。";
-  if (total <= 4)
-    return (
-      "四选一答对 " + total + " 题。下轮让猫踩键盘，给它一个竞争上岗的机会。"
-    );
-  const weak = r.correct.indexOf(Math.min(...r.correct));
-  return [
-    "图形题错了 " +
-      (3 - r.correct[0]) +
-      " 道。规律都排好队了，你愣是给它们调休了。",
-    "数列在找下一项，你在找下一个背锅的。",
-    "逻辑题的前提都给齐了，你还是坚持从结论开始编。",
-    "方向感这么自由，导航看了都想申请换个司机。",
-    "数字刚闪了四秒，你的大脑就点了永久删除。",
-    "找个相同的数字串，你硬是做出了大家来找茬的效果。",
-  ][weak];
 }
