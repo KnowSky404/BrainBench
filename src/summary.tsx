@@ -1,5 +1,5 @@
 import { rating, disclaimer } from "./rating";
-import type { Report } from "./quiz";
+import { names, levels, type Report } from "./quiz";
 export function Badge({ report }: { report: Report }) {
   const result = rating(report);
   if (!result)
@@ -86,5 +86,55 @@ export function Trend({ records }: { records: Report[] }) {
         题目与熟悉程度会影响分数，曲线仅反映练习表现。
       </p>
     </div>
+  );
+}
+
+// Personal practice data only. Exclude earlier generators and the item itself.
+export function PracticeStats({ records }: { records: Report[] }) {
+  const rounds = records.filter((r) => r.bank === 5 && r.review?.length === 18);
+  if (rounds.length < 2) return null;
+  return (
+    <details className="practice">
+      <summary>本机练习统计 · {rounds.length} 轮</summary>
+      <p>
+        只统计当前题库的本机记录。展开各维度可查看不同难度的答对率。练习次数有限，不能代表人群难度。
+      </p>
+      {names.map((name, g) => (
+        <details key={name}>
+          <summary>{name}</summary>
+          {levels.map((level, l) => {
+            const rows = rounds.map((r) => {
+              const q = r.review![g * 3 + l];
+              const hit = Number(q.key === q.pick);
+              return [hit, r.correct.reduce((s, v) => s + v, 0) - hit];
+            });
+            const n = rows.length,
+              hits = rows.reduce((s, [h]) => s + h, 0);
+            const mean = rows.reduce((s, [, v]) => s + v, 0) / n;
+            const denom = Math.sqrt(
+              hits *
+                (1 - hits / n) *
+                rows.reduce((s, [, v]) => s + (v - mean) ** 2, 0),
+            );
+            const corr =
+              n >= 10 && denom > 0
+                ? (
+                    rows.reduce((s, [h, v]) => s + h * (v - mean), 0) / denom
+                  ).toFixed(2)
+                : "—";
+            return (
+              <p key={level}>
+                {level}　{hits}/{n}（{Math.round((100 * hits) / n)}%）　相关{" "}
+                {corr}
+              </p>
+            );
+          })}
+        </details>
+      ))}
+      <p>
+        “相关”表示该档答对与同轮其余 17 题总分的相关系数。少于 10
+        轮或分数没有变化时不显示。它只描述个人练习，不能当作正式题目区分度。
+      </p>
+    </details>
   );
 }

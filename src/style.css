@@ -581,3 +581,23 @@ progress {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+.practice {
+  text-align: left;
+  margin-bottom: 18px;
+}
+.practice summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--accent);
+  min-height: 44px;
+  font-weight: 600;
+}
+.practice p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.85;
+  margin: 8px 0;
+}
+.practice details {
+  border-top: 1px solid var(--line);
+}
