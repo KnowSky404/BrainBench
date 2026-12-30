@@ -12,11 +12,11 @@ test("all 54 templates have four distinct choices, one answer and an explanation
         expect(q.options.includes(q.key)).toBe(true);
         expect(q.why.length).toBeGreaterThan(8);
         if (g === 0) {
-          const s = q.grid!.slice(0, 8).concat(q.key);
+          const s = q.grid!.slice(0, 11).concat(q.key);
           const unique = Array.from(new Set(s));
           const code = s.map((x) => unique.indexOf(x));
           if (l === 2)
-            for (let i = 0; i < 9; i += 3) {
+            for (let i = 0; i < 12; i += 3) {
               const [left, mid, answer] = s.slice(i, i + 3);
               const candidates = Array.from(new Set(left + mid)).filter(
                 (x) =>
@@ -31,30 +31,35 @@ test("all 54 templates have four distinct choices, one answer and an explanation
           else
             expect(code.join("")).toBe(
               [
-                "000111222",
-                "012012012",
-                "010101010",
-                "012120201",
-                "012201120",
-                "010121202",
+                "000111222333",
+                "012012012012",
+                "010101010101",
+                "012120201012",
+                "012201120012",
+                "010121232303",
               ][l * 3 + v],
             );
         }
         if (g === 1) {
           const a = q.series!;
-          expect(+q.key).toBe(
-            [
-              a[4] + 3,
-              a[4] * 2,
-              a[4] - 4,
-              a[4] + 10,
-              a[4] * 2 + 1,
-              a[4] + a[3],
-              a[3] + 5,
-              a[4] + 25,
-              a[4] * 2,
-            ][l * 3 + v],
-          );
+          expect(a.length).toBe(6);
+          const [p, q1, r, t, u, w] = a;
+          const factor = (r - q1) / (q1 - p);
+          const answer = [
+            w + q1 - p,
+            w * 2,
+            w + q1 - p,
+            w + (w - u) + (w - u - (u - t)),
+            w * factor + (q1 - p * factor),
+            u + w,
+            u + r - p,
+            w + (Math.sqrt(w - u) + 1) ** 2,
+            w + (r - q1),
+          ][l * 3 + v];
+          expect(Number(q.key)).toBe(answer);
+          expect(q.why.endsWith(" = " + answer + "。")).toBe(true);
+          const sorted = q.options.map(Number).sort((a, b) => a - b);
+          expect(sorted[1] - sorted[0]).not.toBe(sorted[2] - sorted[1]);
         }
         if (g === 4) {
           const m = q.memory!;

@@ -26,7 +26,7 @@ import {
   type Report,
   type Question,
 } from "./quiz";
-import { Badge, Trend } from "./summary";
+import { Badge, Trend, PracticeStats } from "./summary";
 import { disclaimer, rating, roast } from "./rating";
 import { Cube } from "./cube";
 import { Button } from "./button";
@@ -330,7 +330,12 @@ function App() {
   }
   function begin() {
     setAnswers([]);
-    setQs(makeQuiz(records[0]?.review?.map((q) => q.id)));
+    setQs(
+      makeQuiz(
+        records[0]?.review?.map((q) => q.id),
+        records.slice(0, 5).flatMap((r) => r.review ?? []),
+      ),
+    );
     start.current = Date.now();
     go("quiz");
   }
@@ -343,6 +348,7 @@ function App() {
     const r = {
       date: Date.now(),
       correct: score(qs, next),
+      bank: 5,
       review: qs.map((q, i) => ({ ...q, pick: next[i] })),
       seconds: Math.round((Date.now() - start.current) / 1000),
     };
@@ -452,6 +458,7 @@ function App() {
                         : "暂无记录，完成测试后可在这里查看报告。"}
                     </p>
                     <Trend records={records} />
+                    <PracticeStats records={records} />
                     {records.map((r) => (
                       <button
                         className="row"
