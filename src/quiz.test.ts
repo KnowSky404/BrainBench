@@ -41,7 +41,7 @@ test("all 54 templates have four distinct choices, one answer and an explanation
             );
         }
         if (g === 1) {
-          const a = q.title.split("，").map(Number);
+          const a = q.series!;
           expect(+q.key).toBe(
             [
               a[4] + 3,
