@@ -19,7 +19,6 @@ import {
 import { motion, MotionConfig } from "motion/react";
 import { Review } from "./review";
 import {
-  roast,
   levels,
   makeQuiz,
   names,
@@ -27,6 +26,8 @@ import {
   type Report,
   type Question,
 } from "./quiz";
+import { Badge, Trend } from "./summary";
+import { disclaimer, rating, roast } from "./rating";
 import { Cube } from "./cube";
 import { Button } from "./button";
 import "./style.css";
@@ -93,33 +94,64 @@ function total(r: Report) {
 function card(r: Report, comment: string) {
   const c = document.createElement("canvas");
   c.width = 960;
-  c.height = 800;
+  c.height = 1100;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#e0faf3";
-  ctx.fillRect(0, 0, 960, 800);
+  const result = rating(r);
+  ctx.fillStyle = "#dcf8f0";
+  ctx.fillRect(0, 0, 960, 1100);
+  ctx.fillStyle = "#10303b";
+  ctx.font = "bold 36px sans-serif";
+  ctx.fillText("BrainBench   /   认知练习报告", 60, 82);
+  ctx.fillStyle = "#00695f";
+  ctx.font = "bold 34px sans-serif";
+  ctx.fillText(result ? "娱乐 IQ 参考分" : "本轮答对题数", 60, 178);
+  ctx.font =
+    result?.value === null ? "bold 88px sans-serif" : "bold 128px sans-serif";
+  ctx.fillText(result?.label ?? total(r) + " / 18", 60, 313);
+  ctx.fillStyle = "#10303b";
+  ctx.font = "28px sans-serif";
+  ctx.fillText(result ? disclaimer : "旧版记录仅保留本次练习成绩。", 60, 380);
+  ctx.fillStyle = "white";
+  ctx.beginPath();
+  ctx.roundRect(48, 422, 864, 342, 24);
+  ctx.fill();
   ctx.fillStyle = "#10303b";
   ctx.font = "bold 34px sans-serif";
-  ctx.fillText("BrainBench    /    认知能力测试", 60, 84);
-  ctx.font = "bold 64px sans-serif";
-  ctx.fillText("答对 " + total(r) + " / 18 题", 60, 195);
+  ctx.fillText(
+    "答对 " + total(r) + " / 18 题     ·     用时 " + r.seconds + " 秒",
+    86,
+    490,
+  );
   ctx.font = "30px sans-serif";
   names.forEach((s, i) =>
     ctx.fillText(
       s + "     " + r.correct[i] + " / 3",
-      60 + 430 * (i % 2),
-      305 + 90 * Math.floor(i / 2),
+      86 + 420 * (i % 2),
+      565 + 70 * Math.floor(i / 2),
     ),
   );
-  ctx.fillText(comment, 60, 610, 830);
-  ctx.font = "24px sans-serif";
-  ctx.fillText("仅代表本次练习表现，不是标准 IQ 分数。", 60, 700);
-  ctx.fillText("brainbench.knowsky404.com", 60, 750);
+  ctx.font = "32px sans-serif";
+  let line = "",
+    y = 854;
+  for (const ch of comment) {
+    if (ctx.measureText(line + ch).width > 800 && !"。，！、？」".includes(ch)) {
+      ctx.fillText(line, 60, y);
+      line = "";
+      y += 50;
+    }
+    line += ch;
+  }
+  ctx.fillText(line, 60, y);
+  ctx.font = "26px sans-serif";
+  ctx.fillStyle = "#00695f";
+  ctx.fillText("brainbench.knowsky404.com", 60, 1040);
   const a = document.createElement("a");
   a.href = c.toDataURL();
   a.download = "BrainBench.png";
   a.click();
 }
 function Results({ r }: { r: Report }) {
+  const [offset, change] = useState(0);
   const [fun, setFun] = useState(false);
   const points = (values: number[]) =>
     values
@@ -132,13 +164,14 @@ function Results({ r }: { r: Report }) {
       .join(" ");
   const low = r.correct.indexOf(Math.min(...r.correct));
   const comment = fun
-    ? roast(r)
+    ? roast(r, offset)
     : total(r) === 18
       ? "六组题目全部答对，试试隔几天再练一次。"
       : "建议下次重点练习" + names[low] + "，" + info[low] + "。";
   return (
     <>
       <h1>测试报告</h1>
+      <Badge report={r} />
       <h2>
         答对 {total(r)} / 18 题 · 用时 {r.seconds} 秒
       </h2>
@@ -181,7 +214,14 @@ function Results({ r }: { r: Report }) {
       <Button variant="outline" onClick={() => setFun(!fun)}>
         {fun ? "损友模式 · 切回专业" : "专业模式 · 切换损友"}
       </Button>
-      <p className="my-5">{comment}</p>
+      {fun && (
+        <Button variant="ghost" onClick={() => change(offset + 1)}>
+          换一句
+        </Button>
+      )}
+      <p aria-live="polite" className="my-5">
+        {comment}
+      </p>
       <Button onClick={() => card(r, comment)}>
         <Download size={19} />
         保存分享卡片
@@ -337,8 +377,8 @@ function App() {
       <motion.main
         tabIndex={-1}
         key={page}
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ y: 6 }}
+        animate={{ y: 0 }}
         transition={{ duration: 0.2 }}
       >
         {page === "home" ? (
@@ -404,6 +444,7 @@ function App() {
                         ? "仅在此浏览器保留最近 20 次成绩。"
                         : "暂无记录，完成测试后可在这里查看报告。"}
                     </p>
+                    <Trend records={records} />
                     {records.map((r) => (
                       <button
                         className="row"
@@ -414,7 +455,14 @@ function App() {
                         }}
                       >
                         {new Date(r.date).toLocaleString("zh-CN")}{" "}
-                        <b>{total(r)} / 18</b>
+                        <b>
+                          {total(r)} / 18
+                          {rating(r) && (
+                            <small className="block">
+                              娱乐分 · {rating(r)?.label}
+                            </small>
+                          )}
+                        </b>
                         <ChevronRight />
                       </button>
                     ))}
@@ -450,7 +498,7 @@ function App() {
         )}
       </motion.main>
       <footer>
-        仅供认知练习，不代表标准 IQ 分数。成绩保存在本机。
+        娱乐分仅反映本轮练习，不代表实际智商。成绩保存在本机。
         <a href="https://github.com/KnowSky404/BrainBench">源代码</a>
       </footer>
     </div>

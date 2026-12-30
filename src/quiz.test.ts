@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
-import { generate, makeQuiz, score, roast } from "./quiz";
+import { generate, makeQuiz, score } from "./quiz";
+import { roast } from "./rating";
 import app from "../worker";
 test("all 54 templates have four distinct choices, one answer and an explanation", () => {
   for (let g = 0; g < 6; g++)
@@ -16,11 +17,16 @@ test("all 54 templates have four distinct choices, one answer and an explanation
           const code = s.map((x) => unique.indexOf(x));
           if (l === 2)
             for (let i = 0; i < 9; i += 3) {
-              const a = code[i],
-                b = code[i + 1];
-              expect(code[i + 2]).toBe(
-                [a ^ b, (a + b) % 4, (a - b + 4) % 4][v],
+              const [left, mid, answer] = s.slice(i, i + 3);
+              const candidates = Array.from(new Set(left + mid)).filter(
+                (x) =>
+                  [
+                    left.includes(x) && mid.includes(x),
+                    !mid.includes(x),
+                    !left.includes(x),
+                  ][v],
               );
+              expect(candidates).toEqual([answer]);
             }
           else
             expect(code.join("")).toBe(
