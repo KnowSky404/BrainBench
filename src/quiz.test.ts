@@ -1,40 +1,100 @@
 import { test, expect } from "bun:test";
-import { makeQuiz, score } from "./quiz";
+import { generate, makeQuiz, score, roast } from "./quiz";
 import app from "../worker";
-test("Each round has six groups of three, four unique options and a valid key", () => {
+test("all 54 templates have four distinct choices, one answer and an explanation", () => {
+  for (let g = 0; g < 6; g++)
+    for (let l = 0; l < 3; l++)
+      for (let v = 0; v < 3; v++) {
+        const q = generate(g, l, v);
+        expect(q.options).toHaveLength(4);
+        expect(new Set(q.options).size).toBe(4);
+        expect(q.options.includes(q.key)).toBe(true);
+        expect(q.why.length).toBeGreaterThan(8);
+        if (g === 0) {
+          const s = q.grid!.slice(0, 8).concat(q.key);
+          const unique = Array.from(new Set(s));
+          const code = s.map((x) => unique.indexOf(x));
+          if (l === 2)
+            for (let i = 0; i < 9; i += 3) {
+              const a = code[i],
+                b = code[i + 1];
+              expect(code[i + 2]).toBe(
+                [a ^ b, (a + b) % 4, (a - b + 4) % 4][v],
+              );
+            }
+          else
+            expect(code.join("")).toBe(
+              [
+                "000111222",
+                "012012012",
+                "010101010",
+                "012120201",
+                "012201120",
+                "010121202",
+              ][l * 3 + v],
+            );
+        }
+        if (g === 1) {
+          const a = q.title.split("，").map(Number);
+          expect(+q.key).toBe(
+            [
+              a[4] + 3,
+              a[4] * 2,
+              a[4] - 4,
+              a[4] + 10,
+              a[4] * 2 + 1,
+              a[4] + a[3],
+              a[3] + 5,
+              a[4] + 25,
+              a[4] * 2,
+            ][l * 3 + v],
+          );
+        }
+        if (g === 4) {
+          const m = q.memory!;
+          expect(q.key).toBe(
+            [m, [...m].reverse().join(""), m.slice(1) + m[0]][v],
+          );
+        }
+        if (g === 5) expect(q.limit).toBe(12 - l * 3);
+      }
+});
+test("balanced rounds avoid the last set, score timeouts and perfect runs", () => {
+  let prev: string[] = [];
   for (let i = 0; i < 100; i++) {
-    const q = makeQuiz();
+    const q = makeQuiz(prev);
     expect(q.length).toBe(18);
     expect(
       q.every(
-        (x) =>
-          x.options.length === 4 &&
-          new Set(x.options).size === 4 &&
-          x.options.includes(x.key),
+        (x, j) =>
+          x.group === Math.floor(j / 3) &&
+          x.level === j % 3 &&
+          !prev.includes(x.id),
       ),
     ).toBe(true);
+    prev = q.map((x) => x.id);
     expect(
       score(
         q,
         q.map((x) => x.key),
       ),
     ).toEqual([3, 3, 3, 3, 3, 3]);
-    expect(score(q, [])).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(q.filter((x) => x.memory === x.key)).toHaveLength(3);
-    expect(q.filter((x) => x.limit === 10)).toHaveLength(3);
+    expect(
+      score(
+        q,
+        q.map(() => ""),
+      ),
+    ).toEqual([0, 0, 0, 0, 0, 0]);
+    const review = q.map((x) => ({ ...x, pick: x.limit ? "" : x.key }));
+    const correct = score(
+      q,
+      review.map((x) => x.pick),
+    );
+    expect(correct).toEqual([3, 3, 3, 3, 3, 0]);
+    expect(roast({ date: 0, seconds: 60, correct, review })).toContain(
+      "超时 3 题",
+    );
   }
-});
-test("matrix completions and numeric rules", () => {
-  const q = makeQuiz();
-  expect(q[0].key).toBe(q[0].grid![1]);
-  expect(q[1].key).toBe(q[1].grid![0]);
-  expect(q[2].key).toBe(q[2].grid![4]);
-  const a = Number(q[3].title.split("，")[0]);
-  expect(q.slice(3, 6).map((x) => Number(x.key))).toEqual([
-    a + 30,
-    a * 32 + 1,
-    a * 8 + 5,
-  ]);
 });
 test("Worker health", async () => {
   expect((await app.request("/api/health")).status).toBe(200);

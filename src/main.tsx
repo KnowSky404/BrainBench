@@ -17,7 +17,16 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
-import { makeQuiz, names, score, type Report, type Question } from "./quiz";
+import { Review } from "./review";
+import {
+  roast,
+  levels,
+  makeQuiz,
+  names,
+  score,
+  type Report,
+  type Question,
+} from "./quiz";
 import { Cube } from "./cube";
 import { Button } from "./button";
 import "./style.css";
@@ -58,7 +67,20 @@ function historyList(): Report[] {
               (n: number) => Number.isInteger(n) && n >= 0 && n <= 3,
             ) &&
             Number.isFinite(r.date) &&
-            Number.isFinite(r.seconds),
+            Number.isFinite(r.seconds) &&
+            (r.review === undefined ||
+              (Array.isArray(r.review) &&
+                r.review.length === 18 &&
+                r.review.every(
+                  (q: Question & { pick: string }) =>
+                    q &&
+                    Array.isArray(q.options) &&
+                    q.options.every((x) => typeof x === "string") &&
+                    [q.pick, q.key, q.why, q.title].every(
+                      (x) => typeof x === "string",
+                    ) &&
+                    (!q.grid || Array.isArray(q.grid)),
+                ))),
         )
       : [];
   } catch {
@@ -110,11 +132,7 @@ function Results({ r }: { r: Report }) {
       .join(" ");
   const low = r.correct.indexOf(Math.min(...r.correct));
   const comment = fun
-    ? total(r) === 18
-      ? "满分！下次技术评审，请给同事留点发言时间。"
-      : total(r) >= 12
-        ? "表现不错，先别急着把成绩写进周报。"
-        : "大脑可能还在冷启动，建议喝口水再跑一次。"
+    ? roast(r)
     : total(r) === 18
       ? "六组题目全部答对，试试隔几天再练一次。"
       : "建议下次重点练习" + names[low] + "，" + info[low] + "。";
@@ -168,6 +186,7 @@ function Results({ r }: { r: Report }) {
         <Download size={19} />
         保存分享卡片
       </Button>
+      <Review items={r.review} />
     </>
   );
 }
@@ -201,8 +220,8 @@ function Task({ q, answer }: { q: Question; answer: (s: string) => void }) {
         <h2>{q.memory ? "记住即将出现的数字串" : "限时找到相同的数字串"}</h2>
         <p className="my-6">
           {q.memory
-            ? "数字将展示 4 秒，消失后请选择原来的顺序。"
-            : "每题有 10 秒作答时间，超时计为未答对。"}
+            ? "展示 4 秒。" + q.title.replace("刚才的", "即将出现的") + "。"
+            : "本题有 " + q.limit + " 秒作答时间，超时计为未答对。"}
         </p>
         <Button onClick={() => setPhase(q.memory ? "show" : "answer")}>
           准备好了
@@ -264,7 +283,7 @@ function App() {
   }
   function begin() {
     setAnswers([]);
-    setQs(makeQuiz());
+    setQs(makeQuiz(records[0]?.review?.map((q) => q.id)));
     start.current = Date.now();
     go("quiz");
   }
@@ -277,6 +296,7 @@ function App() {
     const r = {
       date: Date.now(),
       correct: score(qs, next),
+      review: qs.map((q, i) => ({ ...q, pick: next[i] })),
       seconds: Math.round((Date.now() - start.current) / 1000),
     };
     const list = [r, ...records].slice(0, 20);
@@ -326,7 +346,7 @@ function App() {
             <section className="hero">
               <div className="relative z-10">
                 <h1>认知能力测试</h1>
-                <p>用 18 道题，看看你在哪些思维任务中更得心应手。</p>
+                <p>6 个维度，18 道随机题。由浅入深，答完逐题看解析。</p>
                 <div className="flex items-center gap-5">
                   <Button onClick={begin}>
                     开始测试 <ArrowRight size={22} />
@@ -362,7 +382,8 @@ function App() {
               <>
                 <div className="flex items-center justify-between">
                   <strong>
-                    {names[qs[idx].group]}　{idx + 1} / 18
+                    {names[qs[idx].group]} · {levels[qs[idx].level]}　{idx + 1}{" "}
+                    / 18
                   </strong>
                   <Button variant="ghost" onClick={() => navigate("home")}>
                     退出测试
