@@ -134,7 +134,10 @@ function card(r: Report, comment: string) {
   let line = "",
     y = 854;
   for (const ch of comment) {
-    if (ctx.measureText(line + ch).width > 800 && !"。，！、？」".includes(ch)) {
+    if (
+      ctx.measureText(line + ch).width > 800 &&
+      !"。，！、？」".includes(ch)
+    ) {
       ctx.fillText(line, 60, y);
       line = "";
       y += 50;
@@ -260,7 +263,8 @@ function Task({ q, answer }: { q: Question; answer: (s: string) => void }) {
         <h2>{q.memory ? "记住即将出现的数字串" : "限时找到相同的数字串"}</h2>
         <p className="my-6">
           {q.memory
-            ? "展示 4 秒。" + q.title.replace("刚才的", "即将出现的") + "。"
+            ? "数字串将展示 4 秒。消失后，" +
+              q.title.replace("回想刚才的数字串。", "")
             : "本题有 " + q.limit + " 秒作答时间，超时计为未答对。"}
         </p>
         <Button onClick={() => setPhase(q.memory ? "show" : "answer")}>
@@ -278,6 +282,9 @@ function Task({ q, answer }: { q: Question; answer: (s: string) => void }) {
   return (
     <>
       <h2>{q.title}</h2>
+      {Array.isArray(q.series) && (
+        <p className="sequence">{q.series.join("，")}，？</p>
+      )}
       {q.limit && (
         <>
           <div className="digits">{q.key}</div>

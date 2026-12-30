@@ -573,3 +573,11 @@ progress {
     padding: 18px 10px;
   }
 }
+.sequence {
+  margin: 24px auto;
+  font-size: clamp(18px, 4vw, 28px);
+  font-weight: 650;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

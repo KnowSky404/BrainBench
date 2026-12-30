@@ -43,6 +43,7 @@ export function Review({ items }: { items: Report["review"] }) {
               </b>
             </summary>
             <p className="font-semibold">{q.title}</p>
+            {Array.isArray(q.series) && <p>{q.series.join("，")}，？</p>}
             {q.grid && (
               <div className="matrix">
                 {q.grid.map((s, j) => (
